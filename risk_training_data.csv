@@ -1,0 +1,13 @@
+temperature_c,rainfall_mm,wind_kmh,humidity_pct,risk
+18,5,12,40,low
+22,10,18,50,low
+29,35,28,70,moderate
+31,60,42,78,high
+16,80,20,88,moderate
+35,120,55,82,high
+25,15,10,45,low
+27,45,35,75,moderate
+38,90,65,68,high
+20,100,25,92,moderate
+12,8,8,35,low
+33,180,48,95,high
