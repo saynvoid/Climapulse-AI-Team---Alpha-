@@ -6,4 +6,9 @@ __pycache__/
 venv/
 tmp_uploads/
 temp_uploads/
-uploads/tmp/
+uploads_tmp/
+uploads/
+tmp/
+temp/
+*.tmp
+*.upload

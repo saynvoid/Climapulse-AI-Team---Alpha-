@@ -1,0 +1,31 @@
+change_score,humidity,rainfall_mm,temperature_c,danger_level,danger_type
+3,38,0,24,Safe,No significant change
+7,42,2,26,Safe,No significant change
+10,48,5,23,Safe,No significant change
+12,35,0,29,Safe,No significant change
+15,55,8,21,Safe,No significant change
+18,44,3,27,Safe,No significant change
+20,50,10,20,Safe,No significant change
+22,40,4,25,Safe,No significant change
+25,58,12,19,Safe,No significant change
+28,46,6,28,Safe,No significant change
+30,55,18,24,Watch,Moisture shift
+35,62,22,22,Watch,Surface erosion
+38,68,26,20,Watch,Moisture shift
+42,60,30,25,Watch,Vegetation loss
+45,72,35,19,Watch,Surface erosion
+48,66,28,23,Watch,Moisture shift
+52,74,40,18,Watch,Vegetation loss
+55,70,32,26,Watch,Surface erosion
+58,78,45,21,Watch,Moisture shift
+60,64,38,24,Watch,Vegetation loss
+62,76,55,23,Action Needed,Flooding
+66,82,62,21,Action Needed,Surface erosion
+70,85,70,19,Action Needed,Flooding
+74,80,78,24,Action Needed,Landslide risk
+78,88,85,18,Action Needed,Surface erosion
+82,90,92,20,Action Needed,Flooding
+86,84,105,22,Action Needed,Landslide risk
+90,92,115,17,Action Needed,Flooding
+94,87,125,19,Action Needed,Landslide risk
+98,95,140,16,Action Needed,Surface erosion
