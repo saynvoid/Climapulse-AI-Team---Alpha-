@@ -3,6 +3,28 @@
 import streamlit as st
 
 
+DEMO_RESULTS = {
+    "Safe": {
+        "score": 16,
+        "summary": "Demo example: the paired images show only minor visible differences.",
+        "danger_type": "Demo example: no prominent hazard identified.",
+        "advice": "Demo placeholder: verify conditions with trusted local monitoring.",
+    },
+    "Watch": {
+        "score": 48,
+        "summary": "Demo example: the paired images show a moderate visible change.",
+        "danger_type": "Demo example: possible surface water or ground change.",
+        "advice": "Demo placeholder: monitor the area and check official local alerts.",
+    },
+    "Action Needed": {
+        "score": 82,
+        "summary": "Demo example: the paired images show a substantial visible change.",
+        "danger_type": "Demo example: possible significant water or ground movement.",
+        "advice": "Demo placeholder: follow verified local emergency guidance.",
+    },
+}
+
+
 st.set_page_config(
     page_title="Climapulse Risk Screener",
     page_icon="🌦️",
@@ -58,18 +80,41 @@ st.markdown(
         margin-bottom: 0.75rem;
     }
 
-    .status-placeholder {
-        background: #eef4f6;
-        border: 1px dashed #becbd1;
+    .risk-card {
         border-radius: 12px;
-        min-height: 112px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        text-align: center;
-        color: #71848e;
-        font-weight: 700;
-        letter-spacing: 0.02em;
+        padding: 1.1rem 1.25rem;
+        border: 1px solid;
+    }
+
+    .risk-safe {
+        color: #176344;
+        background: #e8f5ee;
+        border-color: #9bd2b4;
+    }
+
+    .risk-watch {
+        color: #79500a;
+        background: #fff5dc;
+        border-color: #e8c66f;
+    }
+
+    .risk-action-needed {
+        color: #8a2929;
+        background: #fdecec;
+        border-color: #e4a0a0;
+    }
+
+    .demo-label {
+        display: inline-block;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        margin-bottom: 0.55rem;
+    }
+
+    .risk-level {
+        font-size: 1.65rem;
+        font-weight: 800;
     }
 
     .placeholder-value {
@@ -91,6 +136,12 @@ st.markdown(
         min-height: 4.5rem;
         line-height: 1.5;
         margin: 0;
+    }
+
+    .demo-note {
+        color: #71848e;
+        font-size: 0.82rem;
+        margin-top: 0.6rem;
     }
 
     .analyze-button button {
@@ -195,8 +246,13 @@ with action_col:
     st.markdown('<div class="panel">', unsafe_allow_html=True)
     st.markdown('<div class="panel-title">Risk Assessment</div>', unsafe_allow_html=True)
     st.markdown(
-        '<div style="color:#71848e; min-height:3rem;">Upload a before/after pair and set the environmental conditions.</div>',
+        '<div style="color:#71848e; min-height:3rem;">Choose an illustrative status to preview the result dashboard. This does not analyze your inputs.</div>',
         unsafe_allow_html=True,
+    )
+    demo_scenario = st.selectbox(
+        "Mock demo scenario",
+        options=list(DEMO_RESULTS),
+        key="demo_scenario",
     )
     st.markdown('<div class="analyze-button">', unsafe_allow_html=True)
     analyze_requested = st.button("Analyze Risk", type="primary", use_container_width=True)
@@ -204,41 +260,57 @@ with action_col:
     st.markdown("</div>", unsafe_allow_html=True)
 
 if analyze_requested:
-    st.session_state["analysis_requested"] = True
+    with st.spinner("Preparing clearly labeled mock demo results..."):
+        st.session_state["demo_result"] = {
+            "status": demo_scenario,
+            **DEMO_RESULTS[demo_scenario],
+        }
 
 st.markdown("<br>", unsafe_allow_html=True)
 
 status_col, score_col = st.columns([1.25, 0.75], gap="large")
+demo_result = st.session_state.get("demo_result")
 
 with status_col:
     st.markdown('<div class="panel">', unsafe_allow_html=True)
     st.markdown('<div class="panel-title">Risk Status</div>', unsafe_allow_html=True)
-    if st.session_state.get("analysis_requested", False):
+    if demo_result:
+        status_class = demo_result["status"].lower().replace(" ", "-")
         st.markdown(
-            """
-            <div class="status-placeholder">
-                Ready for backend assessment<br><br>
-                Safe / Watch / Action Needed
+            f"""
+            <div class="risk-card risk-{status_class}">
+                <div class="demo-label">MOCK DEMO RESULT — NOT AN AI PREDICTION</div>
+                <div class="risk-level">{demo_result["status"]}</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
     else:
-        st.markdown(
-            '<div class="status-placeholder">NO ANALYSIS RUN</div>',
-            unsafe_allow_html=True,
+        st.info(
+            "No demo result yet. Choose a mock scenario and select Analyze Risk."
         )
     st.markdown("</div>", unsafe_allow_html=True)
 
 with score_col:
     st.markdown('<div class="panel">', unsafe_allow_html=True)
     st.markdown('<div class="panel-title">Visual Change Score</div>', unsafe_allow_html=True)
-    st.markdown('<div class="placeholder-label">Change score</div>', unsafe_allow_html=True)
-    st.markdown('<div class="placeholder-value">-- / 100</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="placeholder-text">Awaiting visual change analysis.</div>',
-        unsafe_allow_html=True,
-    )
+    if demo_result:
+        st.markdown(
+            f'<div class="placeholder-value">{demo_result["score"]} / 100</div>',
+            unsafe_allow_html=True,
+        )
+        st.progress(demo_result["score"] / 100)
+        st.markdown(
+            '<div class="demo-note">Illustrative mock score only — not calculated from the uploaded images.</div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown('<div class="placeholder-value">-- / 100</div>', unsafe_allow_html=True)
+        st.progress(0.0)
+        st.markdown(
+            '<div class="demo-note">A clearly labeled demo score will appear here.</div>',
+            unsafe_allow_html=True,
+        )
     st.markdown("</div>", unsafe_allow_html=True)
 
 st.markdown("<br>", unsafe_allow_html=True)
@@ -249,25 +321,31 @@ with summary_col:
     st.markdown('<div class="panel">', unsafe_allow_html=True)
     st.markdown('<div class="panel-title">Visual Summary</div>', unsafe_allow_html=True)
     st.markdown(
-        '<p class="placeholder-text">Visual changes between the baseline and current image will appear here.</p>',
+        f'<p class="placeholder-text">{demo_result["summary"] if demo_result else "A mock visual summary will appear here after you select Analyze Risk."}</p>',
         unsafe_allow_html=True,
     )
+    if demo_result:
+        st.markdown('<div class="demo-note">Mock/demo text — not image analysis.</div>', unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
 
 with danger_col:
     st.markdown('<div class="panel">', unsafe_allow_html=True)
     st.markdown('<div class="panel-title">Danger Type</div>', unsafe_allow_html=True)
     st.markdown(
-        '<p class="placeholder-text">The identified hazard category will appear here.</p>',
+        f'<p class="placeholder-text">{demo_result["danger_type"] if demo_result else "A mock hazard category will appear here."}</p>',
         unsafe_allow_html=True,
     )
+    if demo_result:
+        st.markdown('<div class="demo-note">Mock/demo text — not a hazard determination.</div>', unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
 
 with advice_col:
     st.markdown('<div class="panel">', unsafe_allow_html=True)
     st.markdown('<div class="panel-title">Targeted Advice</div>', unsafe_allow_html=True)
     st.markdown(
-        '<p class="placeholder-text">Specific recommended actions will appear here.</p>',
+        f'<p class="placeholder-text">{demo_result["advice"] if demo_result else "Mock guidance will appear here."}</p>',
         unsafe_allow_html=True,
     )
+    if demo_result:
+        st.markdown('<div class="demo-note">Demo placeholder only — follow verified local guidance.</div>', unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
