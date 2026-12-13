@@ -1,21 +1,35 @@
-## Visual Change + Threshold Risk Screener   # Climapulse-AI-Team---Alpha- #
+# Climapulse AI Team Alpha: Visual Change + Threshold Risk Screener
 
-## Hackathon Status : Work in Progress
+Climapulse is a Streamlit dashboard for comparing before/after site images and combining visible change with humidity, rainfall, and temperature to screen for environmental hazards. Results include a risk level (`Safe`, `Watch`, or `Action Needed`), a likely hazard type, and recommended next steps.
 
-## Overview:
-   **Visual Change + Threshold Risk Screener** is a single-screen environmental and climate hazard evaluation tool. 
-   It is a AI-powered climate disaster prediction platform featuring real-time environmental datasets, predictive ML models, and an interactive web dashboard.
-## How it Works:
-    The system evaluates environmental risk in a single-screen flow across two layers:
-      1. **Inputs:** Takes paired **before/after** images (or a demo preset) along with local weather metrics (`humidity`, `rainfall_mm`, and `temperature_c`).
-      2. **Layer 1 — Visual Change Check (`ai_engine.py`):** Compares the before and after images using the OpenRouter Vision API (with local/cached fallback support) to get a `change_score` (`0–100`) and a short `visual_note`. `[TODO: confirm final fallback/API details]`
-      3. **Layer 2 — Risk Prediction (`predict_danger()` & `risk_model.joblib`):** Combines `change_score` with the weather inputs and safety thresholds to output the `danger_level` (**Safe**, **Watch**, or **Action Needed**), `danger_type`, and recommended `advice`.
-      4. **Dashboard View (`app.py`):** Displays the status badge, metrics, and visual comparison on screen. 
-      
-## Risk screener demo
+## Quick start
 
-Install dependencies with `python -m pip install -r requirements.txt`, train the model with `python train_model.py`, then start the interface with `streamlit run app.py`.
+```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+streamlit run app.py
+```
 
-The demo dataset is synthetic and intended for local demonstration only.
+The saved risk model and demo before/after image pair are included. The vision stage uses OpenRouter when configured, and falls back to local image comparison when no usable API key is available or the request fails.
 
-Authors: Subarna Pathak, Shreyansh Thakur, Sanjay Tamang, Biraj Sharma
+## How it works
+
+1. Compare two site images and calculate a visual change score from 0 to 100.
+2. Combine that score with weather inputs using two RandomForest classifiers.
+3. Apply fixed safety thresholds that can raise the model's risk level.
+4. Display the risk assessment, confidence, threshold checks, and recommended response.
+
+The training data is synthetic. Treat the output as a screening aid that flags sites for review, not as a replacement for an on-site assessment.
+
+## Vision model configuration
+
+Copy `.env.example` to `.env` and add an OpenRouter API key. `.env` is ignored by Git and must remain private. Set `USE_MOCK_VISION=true` to force local image comparison.
+
+## Project files
+
+- `app.py`: Streamlit dashboard
+- `ai_engine.py`: image scoring, model loading, and risk rules
+- `train_model.py`: trains and saves the classifiers
+- `risk_training_data.csv`: sample training data
+- `demo_images/`: included before/after image pair

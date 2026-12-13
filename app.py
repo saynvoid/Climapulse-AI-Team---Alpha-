@@ -1,351 +1,179 @@
-"""Visual Change + Threshold Risk Screener dashboard."""
+"""Streamlit app: Climapulse site change and risk dashboard."""
+from pathlib import Path
 
+import hashlib
+import pandas as pd
 import streamlit as st
 
+import ai_engine
 
-DEMO_RESULTS = {
-    "Safe": {
-        "score": 16,
-        "summary": "Demo example: the paired images show only minor visible differences.",
-        "danger_type": "Demo example: no prominent hazard identified.",
-        "advice": "Demo placeholder: verify conditions with trusted local monitoring.",
-    },
-    "Watch": {
-        "score": 48,
-        "summary": "Demo example: the paired images show a moderate visible change.",
-        "danger_type": "Demo example: possible surface water or ground change.",
-        "advice": "Demo placeholder: monitor the area and check official local alerts.",
-    },
-    "Action Needed": {
-        "score": 82,
-        "summary": "Demo example: the paired images show a substantial visible change.",
-        "danger_type": "Demo example: possible significant water or ground movement.",
-        "advice": "Demo placeholder: follow verified local emergency guidance.",
-    },
+st.set_page_config(page_title="Climapulse | Site intelligence", page_icon="🌿", layout="wide")
+
+DEMO_DIR = Path(__file__).resolve().parent / "demo_images"
+SCENARIOS = {
+    # The repository ships one before/after pair; scenarios vary the weather inputs.
+    "Stable hillside": {"humidity": 45, "rainfall": 2.0, "temp": 23.0, "summary": "Routine conditions"},
+    "Wet season watch": {"humidity": 72, "rainfall": 18.0, "temp": 26.0, "summary": "Wet season conditions"},
+    "Heavy rainfall event": {"humidity": 92, "rainfall": 95.0, "temp": 22.0, "summary": "High rainfall conditions"},
 }
+DEMO_BEFORE = DEMO_DIR / "before_src.jpeg"
+DEMO_AFTER = DEMO_DIR / "after_src.jpeg"
+
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+:root { --ink:#152c28; --muted:#637873; --green:#16785f; --mint:#dff3e9; --line:#dce9e2; }
+.stApp { background:linear-gradient(140deg,#f4faf6 0%,#f7f8f3 55%,#eef6f3 100%); color:var(--ink); font-family:'DM Sans',sans-serif; }
+h1,h2,h3 { font-family:'Manrope',sans-serif !important; color:var(--ink); letter-spacing:-.035em; }
+h1 { font-size:2.7rem !important; }
+[data-testid="stSidebar"] { background:#102f2b; }
+[data-testid="stSidebar"] * { color:#eff8f2 !important; }
+[data-testid="stSidebar"] [data-baseweb="select"] *, [data-testid="stSidebar"] input { color:#16342d !important; }
+[data-testid="stMetric"] { background:#fff; border:1px solid var(--line); border-radius:16px; padding:18px 20px; box-shadow:0 8px 28px #183b2810; }
+[data-testid="stMetricLabel"] { color:var(--muted); }
+[data-testid="stMetricValue"] { color:var(--ink); font-family:'Manrope',sans-serif; }
+.hero { background:linear-gradient(115deg,#123c35,#16785f 62%,#49a777); color:white; border-radius:24px; padding:30px 34px; margin:8px 0 22px; box-shadow:0 16px 38px #12453525; }
+.hero h1 { color:white !important; margin:0 0 5px; }
+.hero p { color:#dcefe5; margin:0; font-size:1.02rem; }
+.eyebrow { text-transform:uppercase; letter-spacing:.15em; font-weight:700; color:#a8dfbe; font-size:.72rem; margin-bottom:9px; }
+.panel { background:#fff; border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 8px 28px #183b280a; }
+.hint { background:#e8f4ee; border:1px solid #d3e9dc; border-radius:12px; padding:12px 16px; color:#315b4c; }
+[data-testid="stImage"] img { border-radius:14px; box-shadow:0 8px 22px #183b2815; }
+[data-testid="stFileUploader"] { background:#fff; border:1px dashed #78a995; border-radius:14px; padding:8px; }
+div.stButton > button[kind="primary"] { background:#16785f; border:0; border-radius:12px; font-weight:700; padding:.7rem 1.3rem; }
+div.stButton > button[kind="primary"]:hover { background:#105f4c; }
+div[data-testid="stProgressBar"] > div > div { background:#2e9a70; }
+</style>
+""", unsafe_allow_html=True)
+
+def show_image(src) -> bool:
+    try:
+        img = ai_engine.load_image(src)
+        try:
+            st.image(img, width="stretch")
+        except TypeError:
+            st.image(img, use_container_width=True)
+        return True
+    except Exception as exc:
+        st.error(f"This image could not be opened. Please upload a valid JPG or PNG. ({type(exc).__name__})")
+        return False
 
 
-st.set_page_config(
-    page_title="Climapulse Risk Screener",
-    page_icon="🌦️",
-    layout="wide",
-)
-
-st.markdown(
-    """
-    <style>
-    .stApp {
-        background: #f4f7f9;
-    }
-
-    .block-container {
-        max-width: 1280px;
-        padding-top: 2rem;
-        padding-bottom: 3rem;
-    }
-
-    [data-testid="stHeader"] {
-        background: transparent;
-    }
-
-    .dashboard-header {
-        margin-bottom: 1.25rem;
-    }
-
-    .dashboard-header h1 {
-        color: #183343;
-        font-size: 2.25rem;
-        margin-bottom: 0.15rem;
-    }
-
-    .dashboard-header p {
-        color: #667985;
-        font-size: 1rem;
-        margin-top: 0;
-    }
-
-    .panel {
-        background: #ffffff;
-        border: 1px solid #dde7ec;
-        border-radius: 14px;
-        padding: 1.15rem;
-        box-shadow: 0 3px 14px rgba(27, 59, 74, 0.05);
-        height: 100%;
-    }
-
-    .panel-title {
-        color: #183343;
-        font-size: 1rem;
-        font-weight: 700;
-        margin-bottom: 0.75rem;
-    }
-
-    .risk-card {
-        border-radius: 12px;
-        padding: 1.1rem 1.25rem;
-        border: 1px solid;
-    }
-
-    .risk-safe {
-        color: #176344;
-        background: #e8f5ee;
-        border-color: #9bd2b4;
-    }
-
-    .risk-watch {
-        color: #79500a;
-        background: #fff5dc;
-        border-color: #e8c66f;
-    }
-
-    .risk-action-needed {
-        color: #8a2929;
-        background: #fdecec;
-        border-color: #e4a0a0;
-    }
-
-    .demo-label {
-        display: inline-block;
-        font-size: 0.72rem;
-        font-weight: 800;
-        letter-spacing: 0.06em;
-        margin-bottom: 0.55rem;
-    }
-
-    .risk-level {
-        font-size: 1.65rem;
-        font-weight: 800;
-    }
-
-    .placeholder-value {
-        color: #183343;
-        font-size: 1.35rem;
-        font-weight: 700;
-        margin: 0.35rem 0 0.15rem 0;
-    }
-
-    .placeholder-label {
-        color: #81939d;
-        font-size: 0.82rem;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-    }
-
-    .placeholder-text {
-        color: #71848e;
-        min-height: 4.5rem;
-        line-height: 1.5;
-        margin: 0;
-    }
-
-    .demo-note {
-        color: #71848e;
-        font-size: 0.82rem;
-        margin-top: 0.6rem;
-    }
-
-    .analyze-button button {
-        width: 100%;
-        min-height: 3.1rem;
-        border: 0;
-        border-radius: 10px;
-        background: #167d75;
-        color: #ffffff;
-        font-size: 1rem;
-        font-weight: 700;
-    }
-
-    .analyze-button button:hover,
-    .analyze-button button:focus {
-        background: #116963;
-        color: #ffffff;
-        border: 0;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+def image_signature(src) -> str:
+    if isinstance(src, (str, Path)):
+        return hashlib.sha256(Path(src).read_bytes()).hexdigest()
+    if hasattr(src, "getvalue"):
+        return hashlib.sha256(src.getvalue()).hexdigest()
+    return hashlib.sha256(repr(src).encode()).hexdigest()
 
 
-st.markdown(
-    """
-    <div class="dashboard-header">
-        <h1>Climapulse Risk Screener</h1>
-        <p>Visual Change + Threshold Risk Monitoring</p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+def apply_scenario() -> None:
+    selected = SCENARIOS[st.session_state["scenario"]]
+    st.session_state["humidity"] = selected["humidity"]
+    st.session_state["rainfall"] = selected["rainfall"]
+    st.session_state["temp"] = selected["temp"]
+    st.session_state.pop("result", None)
 
-st.markdown('<div class="panel-title">Visual Comparison</div>', unsafe_allow_html=True)
-before_col, after_col = st.columns(2, gap="large")
 
-with before_col:
-    st.caption("Baseline image")
-    before_image = st.file_uploader(
-        "Upload before image",
-        type=["jpg", "jpeg", "png", "webp"],
-        key="before_image",
-        label_visibility="collapsed",
-    )
-    if before_image:
-        st.image(before_image, use_container_width=True)
+if "scenario" not in st.session_state:
+    st.session_state["scenario"] = "Stable hillside"
+if "humidity" not in st.session_state:
+    apply_scenario()
 
-with after_col:
-    st.caption("Current image")
-    after_image = st.file_uploader(
-        "Upload after image",
-        type=["jpg", "jpeg", "png", "webp"],
-        key="after_image",
-        label_visibility="collapsed",
-    )
-    if after_image:
-        st.image(after_image, use_container_width=True)
-
-st.markdown("<br>", unsafe_allow_html=True)
-metrics_col, action_col = st.columns([3, 1], gap="large")
-
-with metrics_col:
-    st.markdown('<div class="panel">', unsafe_allow_html=True)
-    st.markdown('<div class="panel-title">Environmental Inputs</div>', unsafe_allow_html=True)
-    humidity_col, rainfall_col, temperature_col = st.columns(3)
-
-    with humidity_col:
-        humidity = st.slider(
-            "Humidity",
-            min_value=0.0,
-            max_value=100.0,
-            value=55.0,
-            step=0.5,
-            format="%.1f%%",
-        )
-
-    with rainfall_col:
-        rainfall_mm = st.slider(
-            "Rainfall",
-            min_value=0.0,
-            max_value=125.0,
-            value=20.0,
-            step=0.5,
-            format="%.1f mm",
-        )
-
-    with temperature_col:
-        temperature_c = st.slider(
-            "Temperature",
-            min_value=-10.0,
-            max_value=50.0,
-            value=25.0,
-            step=0.5,
-            format="%.1f °C",
-        )
-
-    st.markdown("</div>", unsafe_allow_html=True)
-
-with action_col:
-    st.markdown('<div class="panel">', unsafe_allow_html=True)
-    st.markdown('<div class="panel-title">Risk Assessment</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div style="color:#71848e; min-height:3rem;">Choose an illustrative status to preview the result dashboard. This does not analyze your inputs.</div>',
-        unsafe_allow_html=True,
-    )
-    demo_scenario = st.selectbox(
-        "Mock demo scenario",
-        options=list(DEMO_RESULTS),
-        key="demo_scenario",
-    )
-    st.markdown('<div class="analyze-button">', unsafe_allow_html=True)
-    analyze_requested = st.button("Analyze Risk", type="primary", use_container_width=True)
-    st.markdown("</div>", unsafe_allow_html=True)
-    st.markdown("</div>", unsafe_allow_html=True)
-
-if analyze_requested:
-    with st.spinner("Preparing clearly labeled mock demo results..."):
-        st.session_state["demo_result"] = {
-            "status": demo_scenario,
-            **DEMO_RESULTS[demo_scenario],
-        }
-
-st.markdown("<br>", unsafe_allow_html=True)
-
-status_col, score_col = st.columns([1.25, 0.75], gap="large")
-demo_result = st.session_state.get("demo_result")
-
-with status_col:
-    st.markdown('<div class="panel">', unsafe_allow_html=True)
-    st.markdown('<div class="panel-title">Risk Status</div>', unsafe_allow_html=True)
-    if demo_result:
-        status_class = demo_result["status"].lower().replace(" ", "-")
-        st.markdown(
-            f"""
-            <div class="risk-card risk-{status_class}">
-                <div class="demo-label">MOCK DEMO RESULT — NOT AN AI PREDICTION</div>
-                <div class="risk-level">{demo_result["status"]}</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+with st.sidebar:
+    st.markdown("## 🌿 Climapulse")
+    st.caption("FIELD MONITORING · AI SCREENING")
+    st.divider()
+    st.subheader("Site conditions")
+    source = st.radio("Image source", ["Demo scenario", "Upload images"], horizontal=True)
+    if source == "Demo scenario":
+        st.selectbox("Monitoring case", list(SCENARIOS), key="scenario", on_change=apply_scenario)
+        selected = SCENARIOS[st.session_state["scenario"]]
+        before_src, after_src = DEMO_BEFORE, DEMO_AFTER
     else:
-        st.info(
-            "No demo result yet. Choose a mock scenario and select Analyze Risk."
-        )
-    st.markdown("</div>", unsafe_allow_html=True)
-
-with score_col:
-    st.markdown('<div class="panel">', unsafe_allow_html=True)
-    st.markdown('<div class="panel-title">Visual Change Score</div>', unsafe_allow_html=True)
-    if demo_result:
-        st.markdown(
-            f'<div class="placeholder-value">{demo_result["score"]} / 100</div>',
-            unsafe_allow_html=True,
-        )
-        st.progress(demo_result["score"] / 100)
-        st.markdown(
-            '<div class="demo-note">Illustrative mock score only — not calculated from the uploaded images.</div>',
-            unsafe_allow_html=True,
-        )
+        before_src = st.file_uploader("Earlier image", type=["jpg", "jpeg", "png"], key="up_before")
+        after_src = st.file_uploader("Latest image", type=["jpg", "jpeg", "png"], key="up_after")
+    st.slider("Relative humidity", 0, 100, key="humidity", format="%d%%")
+    st.slider("Recent rainfall", 0.0, 150.0, step=0.5, key="rainfall", format="%.1f mm")
+    st.slider("Temperature", -10.0, 50.0, step=0.5, key="temp", format="%.1f °C")
+    st.divider()
+    st.caption("Vision provider")
+    if ai_engine.vision_mode() == "api":
+        st.success("OpenRouter · Muse Ember 1.1")
     else:
-        st.markdown('<div class="placeholder-value">-- / 100</div>', unsafe_allow_html=True)
-        st.progress(0.0)
-        st.markdown(
-            '<div class="demo-note">A clearly labeled demo score will appear here.</div>',
-            unsafe_allow_html=True,
-        )
-    st.markdown("</div>", unsafe_allow_html=True)
+        st.info("Local image comparison")
+    st.caption("API credentials stay on the server.")
 
-st.markdown("<br>", unsafe_allow_html=True)
+st.markdown('<div class="hero"><div class="eyebrow">Environmental site intelligence</div><h1>See the change.<br>Know when to act.</h1><p>Compare site imagery with weather conditions to surface emerging risks.</p></div>', unsafe_allow_html=True)
 
-summary_col, danger_col, advice_col = st.columns(3, gap="large")
+have_images = before_src is not None and after_src is not None
+before_valid = after_valid = False
+left, right = st.columns(2, gap="large")
+with left:
+    st.markdown("### Earlier observation")
+    if before_src is not None and (not isinstance(before_src, (str, Path)) or Path(before_src).is_file()):
+        before_valid = show_image(before_src)
+    elif source == "Demo scenario":
+        st.error("The bundled demo image is missing. Add before_src.jpeg and after_src.jpeg to demo_images.")
+    else:
+        st.info("Upload an earlier image from the sidebar.")
+with right:
+    st.markdown("### Latest observation")
+    if after_src is not None and (not isinstance(after_src, (str, Path)) or Path(after_src).is_file()):
+        after_valid = show_image(after_src)
+    elif source == "Demo scenario":
+        st.error("The bundled demo image is missing. Add before_src.jpeg and after_src.jpeg to demo_images.")
+    else:
+        st.info("Upload a latest image from the sidebar.")
 
-with summary_col:
-    st.markdown('<div class="panel">', unsafe_allow_html=True)
-    st.markdown('<div class="panel-title">Visual Summary</div>', unsafe_allow_html=True)
-    st.markdown(
-        f'<p class="placeholder-text">{demo_result["summary"] if demo_result else "A mock visual summary will appear here after you select Analyze Risk."}</p>',
-        unsafe_allow_html=True,
-    )
-    if demo_result:
-        st.markdown('<div class="demo-note">Mock/demo text — not image analysis.</div>', unsafe_allow_html=True)
-    st.markdown("</div>", unsafe_allow_html=True)
+images_valid = bool(have_images and before_valid and after_valid)
+st.markdown("### Site assessment")
+can_run = images_valid and (not isinstance(before_src, (str, Path)) or Path(before_src).is_file()) and (not isinstance(after_src, (str, Path)) or Path(after_src).is_file())
+input_signature = None
+if can_run:
+    input_signature = (image_signature(before_src), image_signature(after_src), st.session_state["humidity"], st.session_state["rainfall"], st.session_state["temp"])
+if st.button("Analyze site changes  →", type="primary", disabled=not can_run, use_container_width=True):
+    try:
+        with st.spinner("Comparing imagery and evaluating site conditions…"):
+            st.session_state["result"] = ai_engine.predict_danger(
+                before_src, after_src, st.session_state["humidity"], st.session_state["rainfall"], st.session_state["temp"]
+            )
+            st.session_state["result_signature"] = input_signature
+    except Exception as exc:
+        st.session_state.pop("result", None)
+        st.error(f"Analysis failed: {exc}")
+elif not can_run:
+    st.markdown('<div class="hint">Choose a demo case or upload two valid images to enable the assessment.</div>', unsafe_allow_html=True)
 
-with danger_col:
-    st.markdown('<div class="panel">', unsafe_allow_html=True)
-    st.markdown('<div class="panel-title">Danger Type</div>', unsafe_allow_html=True)
-    st.markdown(
-        f'<p class="placeholder-text">{demo_result["danger_type"] if demo_result else "A mock hazard category will appear here."}</p>',
-        unsafe_allow_html=True,
-    )
-    if demo_result:
-        st.markdown('<div class="demo-note">Mock/demo text — not a hazard determination.</div>', unsafe_allow_html=True)
-    st.markdown("</div>", unsafe_allow_html=True)
-
-with advice_col:
-    st.markdown('<div class="panel">', unsafe_allow_html=True)
-    st.markdown('<div class="panel-title">Targeted Advice</div>', unsafe_allow_html=True)
-    st.markdown(
-        f'<p class="placeholder-text">{demo_result["advice"] if demo_result else "Mock guidance will appear here."}</p>',
-        unsafe_allow_html=True,
-    )
-    if demo_result:
-        st.markdown('<div class="demo-note">Demo placeholder only — follow verified local guidance.</div>', unsafe_allow_html=True)
-    st.markdown("</div>", unsafe_allow_html=True)
+result = st.session_state.get("result") if st.session_state.get("result_signature") == input_signature else None
+if st.session_state.get("result") and not result and can_run:
+    st.info("Inputs changed. Run the assessment again to refresh this result.")
+if result:
+    st.divider()
+    badge = {"Safe": "🟢", "Watch": "🟠", "Action Needed": "🔴"}[result["level"]]
+    st.markdown(f"## {badge} {result['level']} · {result['danger_type']}")
+    st.write(result["recommendation"])
+    st.markdown('<div class="hint">This is a screening result. Review the imagery and site context before dispatching a response.</div>', unsafe_allow_html=True)
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Visual change", f"{result['change_score']} / 100")
+    m2.metric("Level confidence", f"{result['level_confidence'] * 100:.0f}%")
+    m3.metric("Vision source", "OpenRouter AI" if result["vision_mode"] == "api" else "Local fallback")
+    st.progress(result["change_score"] / 100)
+    st.caption(result["visual_note"])
+    if result["vision_mode"] != "api" and ai_engine.vision_mode() == "api":
+        st.warning("The OpenRouter request did not complete. Check the key, model access, and account limits; a local image comparison supplied this score.")
+    checks, chart = st.columns([1, 1], gap="large")
+    with checks:
+        st.markdown("### Threshold checks")
+        if result["threshold_flags"]:
+            for flag in result["threshold_flags"]:
+                st.write(f"**{flag['level']}** · {flag['message']}")
+        else:
+            st.success("No safety thresholds were crossed.")
+        if result["escalated_by_threshold"]:
+            st.warning(f"Threshold rules raised the model's {result['model_level']} level to {result['level']}.")
+    with chart:
+        st.markdown("### Model probabilities")
+        st.bar_chart(pd.Series(result["level_probabilities"], name="Probability"), color="#238260")
+    with st.expander("View complete assessment data"):
+        st.json(result)
