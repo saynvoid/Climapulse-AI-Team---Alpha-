@@ -1,4 +1,9 @@
 .env
 __pycache__/
-*.py[cod]
+*.pyc
+.DS_Store
 .venv/
+venv/
+tmp_uploads/
+temp_uploads/
+uploads/tmp/
