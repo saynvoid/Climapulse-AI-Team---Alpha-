@@ -1,167 +1,73 @@
-# Climapulse
+# Climapulse AI Team Alpha: Visual Change + Threshold Risk Screener
 
-### Visual Change + Threshold Risk Screener
+Climapulse is a Streamlit dashboard for comparing before/after site images and combining visible change with humidity, rainfall, and temperature to screen for environmental hazards. Results include a risk level (Safe, Watch, or Action Needed), a likely hazard type, and recommended next steps.
 
-**See the change. Know when to act.** Climapulse is a field-monitoring prototype that compares site imagery with local weather conditions and turns the result into a clear first-pass risk assessment.
+## Quick start
 
-**Team:** Climapulse AI Team Alpha · **Members:** Subarna Pathak, Shreyansh Thakur, Sanjay Tamang, and Biraj Sharma
-
-> **Prototype scope:** Climapulse is a screening aid, not a validated early-warning system. Its training examples are synthetic, weather values are entered manually or supplied by illustrative demo presets, and every result needs human review.
-
-## The problem
-
-Field teams, local authorities, and infrastructure or watershed managers may have before-and-after site images and weather observations but no quick way to review them together. Changes such as widened channels, standing water, exposed soil, or vegetation loss can be hard to spot consistently, especially when teams must triage many locations.
-
-Climapulse explores a lightweight first-pass workflow: compare two images, add current site conditions, surface possible risk signals, and give reviewers a concise starting point for deciding where to investigate.
-
-## Product preview
-
-### Inspect image change
-
-Compare the baseline and latest images side by side, or switch on the pixel-difference highlight to inspect areas with stronger visual changes.
-
-![Climapulse comparing a baseline satellite image with a highlighted change map](docs/screenshots/change-highlight.png)
-
-### Review risk signals
-
-The assessment summarizes the risk level, likely hazard type, visual-change score, model probabilities, triggered safety rules, and a recommended next step.
-
-![Climapulse assessment showing risk level, visual-change score, threshold checks, and probability chart](docs/screenshots/assessment-result.png)
-
-### Bring your own images
-
-Upload an earlier and latest JPG or PNG image, enter site conditions, and run the same assessment workflow.
-
-![Climapulse image-upload workflow with editable weather inputs](docs/screenshots/upload-workflow.png)
-
-## What the prototype does
-
-- **Compares imagery:** OpenRouter vision analysis when configured; otherwise a local Pillow and NumPy pixel comparison. The interactive difference preview is a lightweight visual aid.
-- **Combines site conditions:** relative humidity, recent rainfall, and temperature are entered by the user or set by a demo scenario.
-- **Predicts a risk level and hazard type:** two scikit-learn Random Forest classifiers use the visual-change score and weather values.
-- **Applies transparent safety rules:** fixed thresholds can raise the model's risk level, never lower it.
-- **Explains the result:** shows confidence, visual-change score, triggered rules, risk-level and hazard-type probabilities, and recommended action.
-- **Exports the assessment:** download the full result as JSON.
-
-### Prototype flow
-
-```mermaid
-flowchart LR
-    A[Earlier and latest images] --> B[Vision model or local pixel comparison]
-    B --> C[Visual change score]
-    D[Humidity, rainfall, temperature] --> E[Random Forest risk models]
-    C --> E
-    E --> F[Predicted risk and hazard]
-    G[Fixed safety thresholds] --> H[Final screening level]
-    F --> H
-    H --> I[Assessment, charts, recommendation, JSON]
-```
-
-## Run locally
-
-### Requirements
-
-- Python 3.11 or later
-- Git (to clone the repository)
-- An OpenRouter API key only if you want to use remote vision analysis; local comparison works without one
-
-### Windows PowerShell
-
-```powershell
-git clone https://github.com/saynvoid/Climapulse-AI-Team---Alpha-.git
-cd Climapulse-AI-Team---Alpha-
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
 streamlit run app.py
-```
 
-### macOS or Linux
+The saved risk model and demo before/after image pair are included. The vision stage uses OpenRouter when configured, and falls back to local image comparison when no usable API key is available or the request fails.
 
-```bash
-git clone https://github.com/saynvoid/Climapulse-AI-Team---Alpha-.git
-cd Climapulse-AI-Team---Alpha-
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-streamlit run app.py
-```
+## What it does
 
-Streamlit prints a local URL in the terminal and opens the app in your browser. No OpenRouter key is required for the demo: without a usable key, Climapulse automatically uses local image comparison.
+Climapulse AI compares *before and after site images* alongside local weather inputs (*humidity*, *rainfall*, and *temperature*) to screen areas for environmental hazards.
 
-## Configure OpenRouter vision
+- *Measures visual change:* Scores visible differences between two images from *0 to 100* 
+- *Predicts risk level:* Combines the visual change score and weather readings using two *RandomForest*
+- *Gives clear output:* Shows a risk level (*Safe*, *Watch*, or *Action Needed*).
 
-1. Copy `.env.example` to `.env`.
-2. Put your own OpenRouter key in `OPENROUTER_API_KEY` and choose a model in `OPENROUTER_MODEL`.
-3. Set `USE_MOCK_VISION=false` to allow remote vision requests.
-4. Restart the app after changing environment values.
 
-The `.env.example` template uses `openrouter/free`. If `OPENROUTER_MODEL` is unset, the engine's code fallback is `meta/muse-ember-1.1:free`. OpenRouter credentials are read by the backend and must not be committed or placed in `app.py`.
+## How it works
 
-To always use local pixel comparison, set:
+1. Compare two site images and calculate a visual change score from 0 to 100.
+2. Combine that score with weather inputs using two RandomForest classifiers.
+3. Apply fixed safety thresholds that can raise the model's risk level.
+4. Display the risk assessment, confidence, threshold checks, and recommended response.
 
-```dotenv
-USE_MOCK_VISION=true
-```
+The training data is synthetic. Treat the output as a screening aid that flags sites for review, not as a replacement for an on-site assessment.
 
-The app falls back to local comparison if an OpenRouter request fails. Remote vision requests send the two selected images to the configured OpenRouter model; do not upload images unless you are allowed to share them with that service.
+## Preview of Website:
+  <img width="1340" height="617" alt="image" src="https://github.com/user-attachments/assets/69c2c85f-bb75-4467-9950-282c2b92126b" />
+  <img width="1693" height="788" alt="image" src="https://github.com/user-attachments/assets/85139149-135b-45be-a2c3-d06d90a8582f" />
+  <img width="1911" height="910" alt="957929461_1845339469917083_583476470932175559_n (1)" src="https://github.com/user-attachments/assets/119d3c13-94e9-4c56-be7a-9413516bc089" />
+  <img width="1672" height="758" alt="image" src="https://github.com/user-attachments/assets/fabe3187-c182-4cff-8a4a-cc6bd09d02c3" />
 
-## Risk rules
+## Data and Sources
 
-Thresholds can escalate a classifier result:
+- **Training Dataset (risk_training_data.csv):** Synthetic/demo data created for hackathon testing and demonstration purposes—not real-world emergency or life-safety records.
+- **Demo Imagery (demo_images/):** Sample before/after site images included in the repository for local testing and demo runs. [TODO: Add exact source link or credit if downloaded from an external site]
+- *User / Runtime Inputs:* Paired before/after images (uploaded or preset) along with environmental inputs (humidity, rainfall_mm, and temperature_c).
+- *Tools & Frameworks:*
+  - *Streamlit:* [https://streamlit.io/](https://streamlit.io/) — Interactive web dashboard (app.py).
+  - *scikit-learn:* [https://scikit-learn.org/](https://scikit-learn.org/) — RandomForestClassifier training and inference (train_model.py / ai_engine.py).
+  - *OpenRouter:* [https://openrouter.ai/](https://openrouter.ai/) — Vision model API when configured, with local image comparison fallback when no API key is set or USE_MOCK_VISION=true.
+## Tools and Credits
 
-| Minimum level | Trigger |
-| --- | --- |
-| **Watch** | Visual-change score ≥ 35; rainfall ≥ 20 mm; or temperature ≥ 35 °C |
-| **Action Needed** | Visual-change score ≥ 70; rainfall ≥ 80 mm; or humidity ≥ 90% together with rainfall ≥ 40 mm |
+- *Tools & Frameworks:*
+  - *Streamlit:* [https://streamlit.io/](https://streamlit.io/) — Interactive web dashboard (app.py).
+  - *scikit-learn:* [https://scikit-learn.org/](https://scikit-learn.org/) — RandomForestClassifier training and risk classification (train_model.py / ai_engine.py).
+  - *OpenRouter:* [https://openrouter.ai/](https://openrouter.ai/) — Vision model API when configured, with local image comparison fallback when no API key is set or USE_MOCK_VISION=true.
+- *Team Credits (Team Alpha):*
+  - Subarna Pathak
+  - Shreyansh Thakur
+  - Sanjaya Tamang
+  - Biraj Sharma
 
-The `Watch` recommendation is to increase monitoring and re-check conditions. `Action Needed` recommends an inspection and preparation of protective measures. These are prototype prompts for human review, not operational instructions.
 
-## Data sources and provenance
+  
+## Vision model configuration
 
-| Data | Source and use |
-| --- | --- |
-| Risk-model training examples | [`risk_training_data.csv`](risk_training_data.csv) contains synthetic examples for the prototype classifiers. The default examples are defined in [`train_model.py`](train_model.py). No public risk-label dataset or live weather feed is used. |
-| Demo satellite image pair | The included before/after image shows Betrawati and Gerkhu, Nepal, with imagery dated **12 and 27 August 2026**, around the 26 August flood. Credit: **European Union, Copernicus Sentinel-2 imagery**. [EU Space Support Office — Aftermath of Nepal flash flood](https://eu-space.europa.eu/components/earth-observation-copernicus/image-of-the-day/aftermath-nepal-flash-flood). See the source page for its credit and usage details. |
-| Demo weather values | The three presets in `app.py` are illustrative inputs, not measurements pulled from a weather station. Uploaded-image mode also uses manually entered conditions. |
-
-The demo pair is useful for demonstrating the interface; it is not a labeled training example or evidence that the model detects real-world hazards reliably. The difference preview is pixel-based, not a geospatial registration or remote-sensing classification workflow. Image alignment, lighting, season, resolution, and compression can all affect it.
-
-## Tools and credits
-
-| Tool | Role |
-| --- | --- |
-| [Python](https://www.python.org/) | Application and model code |
-| [Streamlit](https://streamlit.io/) | Interactive web dashboard |
-| [scikit-learn](https://scikit-learn.org/) | Random Forest classifiers |
-| [NumPy](https://numpy.org/), [pandas](https://pandas.pydata.org/), [Pillow](https://python-pillow.org/) | Data handling and image comparison |
-| [Joblib](https://joblib.readthedocs.io/), [Requests](https://requests.readthedocs.io/), [python-dotenv](https://github.com/theskumar/python-dotenv) | Model persistence, HTTP requests, and local configuration |
-| [Google Fonts](https://fonts.google.com/) | DM Sans, Manrope, and DM Mono typography |
-| [OpenRouter](https://openrouter.ai/docs) | Optional remote vision-model API; model selected through `OPENROUTER_MODEL` |
-| [OpenAI Codex](https://openai.com/codex/) | AI-assisted development and documentation |
-| [Copernicus Sentinel-2](https://eu-space.europa.eu/components/earth-observation-copernicus/image-of-the-day/aftermath-nepal-flash-flood) | Credited source for the bundled demo satellite image pair |
+Copy .env.example to .env and add an OpenRouter API key. .env is ignored by Git and must remain private. Set USE_MOCK_VISION=true to force local image comparison.
 
 ## Project files
 
-| Path | Purpose |
-| --- | --- |
-| `app.py` | Streamlit interface, image comparison, and JSON report |
-| `ai_engine.py` | Vision analysis, risk-model loading, predictions, and thresholds |
-| `train_model.py` | Training script for the two classifiers |
-| `risk_training_data.csv` | Synthetic training examples |
-| `risk_model.joblib` | Saved model bundle |
-| `demo_images/` | Bundled before/after demo imagery |
-| `docs/screenshots/` | Screenshots used in this README |
-| `.env.example` | Safe configuration template |
-
-## Retrain the classifiers
-
-After editing the training CSV, run:
-
-```bash
-python train_model.py
-```
-
-The script writes a new `risk_model.joblib` in the project directory.
+- app.py: Streamlit dashboard
+- ai_engine.py: image scoring, model loading, and risk rules
+- train_model.py: trains and saves the classifiers
+- risk_training_data.csv: sample training data
+- demo_images/: included before/after image pair
+app.py
+app.py
